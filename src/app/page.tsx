@@ -1,65 +1,78 @@
 "use client";
 
-import { Player } from "@remotion/player";
-import type { NextPage } from "next";
-import { useMemo, useState } from "react";
-import { z } from "zod";
-import {
-  CompositionProps,
-  defaultMyCompProps,
-  DURATION_IN_FRAMES,
-  VIDEO_FPS,
-  VIDEO_HEIGHT,
-  VIDEO_WIDTH,
-} from "../../types/constants";
-import { RenderControls } from "../components/RenderControls";
-import { Spacing } from "../components/Spacing";
-import { Tips } from "../components/Tips";
-import { Main } from "../remotion/MyComp/Main";
+import { useState } from "react";
+import { renderMediaOnWeb } from "@remotion/web-renderer";
+import { MyVideo } from "../remotion/MyVideo";
 
-const Home: NextPage = () => {
-  const [text, setText] = useState<string>(defaultMyCompProps.title);
+export default function Page() {
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const inputProps: z.infer<typeof CompositionProps> = useMemo(() => {
-    return {
-      title: text,
-    };
-  }, [text]);
+  const handleRender = async () => {
+    setLoading(true);
+
+    try {
+      const result = await renderMediaOnWeb({
+        composition: {
+          id: "my-composition",
+          component: MyVideo,
+          durationInFrames: 100,
+          fps: 24,
+          width: 1980,
+          height: 1080,
+          calculateMetadata: null,
+        },
+        inputProps: {},
+      });
+
+      const blob = await result.getBlob();
+      const url = URL.createObjectURL(blob);
+
+      setVideoUrl(url);
+    } catch (err) {
+      console.error(err);
+    }
+
+    setLoading(false);
+  };
+
+  // ✅ DOWNLOAD FUNCTION
+  const handleDownload = () => {
+    if (!videoUrl) return;
+
+    const a = document.createElement("a");
+    a.href = videoUrl;
+    a.download = "remotion-video.mp4"; // filename
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
 
   return (
-    <div>
-      <div className="max-w-screen-md m-auto mb-5 px-4">
-        <div className="overflow-hidden rounded-geist shadow-[0_0_200px_rgba(0,0,0,0.15)] mb-10 mt-16">
-          <Player
-            component={Main}
-            inputProps={inputProps}
-            durationInFrames={DURATION_IN_FRAMES}
-            fps={VIDEO_FPS}
-            compositionHeight={VIDEO_HEIGHT}
-            compositionWidth={VIDEO_WIDTH}
+    <div style={{ padding: 20 }}>
+      <button onClick={handleRender} className="bg-white">
+        {loading ? "Rendering..." : "Render Video"}
+      </button>
+
+      {videoUrl && (
+        <div style={{ marginTop: 20 }}>
+          <video src={videoUrl} controls width={300} />
+
+          {/* ✅ DOWNLOAD BUTTON */}
+          <button
+            onClick={handleDownload}
             style={{
-              // Can't use tailwind class for width since player's default styles take presedence over tailwind's,
-              // but not over inline styles
-              width: "100%",
+              marginTop: 10,
+              padding: "8px 12px",
+              background: "white",
+              color: "black",
+              borderRadius: 6,
             }}
-            controls
-            autoPlay
-            loop
-          />
+          >
+            Download Video
+          </button>
         </div>
-        <RenderControls
-          text={text}
-          setText={setText}
-          inputProps={inputProps}
-        ></RenderControls>
-        <Spacing></Spacing>
-        <Spacing></Spacing>
-        <Spacing></Spacing>
-        <Spacing></Spacing>
-        <Tips></Tips>
-      </div>
+      )}
     </div>
   );
-};
-
-export default Home;
+}
